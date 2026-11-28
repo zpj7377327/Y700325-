@@ -252,7 +252,10 @@ ifeq ($(KERNEL_BUILD), 1)
 	obj-y	+= rouleur/
 	obj-y	+= wsa883x/
 	obj-y	+= sdm660_cdc/
-	obj-y	+= cs35l45/
+	# Y700: techpack vendor cs35l45 driver DISABLED (UNTESTED, never
+	# built; conflicts with the in-tree sound/soc/codecs/cs35l45
+	# driver used by this tree: 28 duplicate symbols). See
+	# techpack/audio/asoc/codecs/cs35l45/Kbuild header.
 #ifdef OPLUS_ARCH_EXTENDS
 ifdef CONFIG_SND_SOC_MAX98937
     obj-y    += max989xx/

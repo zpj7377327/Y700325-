@@ -91,6 +91,8 @@ static bool cs35l45_readable_reg(struct device *dev, unsigned int reg)
 	case CS35L45_ASPTX5_INPUT:
 	case CS35L45_AMP_PCM_CONTROL:
 	case CS35L45_AMP_PCM_HPF_TST:
+	case CS35L45_AMP_GAIN:
+	case CS35L45_AMP_OUTPUT_MUTE:
 	case CS35L45_IRQ1_EINT_4:
 		return true;
 	default:

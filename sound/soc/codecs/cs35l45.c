@@ -24,6 +24,7 @@ static int cs35l45_global_en_ev(struct snd_soc_dapm_widget *w,
 {
 	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
 	struct cs35l45_private *cs35l45 = snd_soc_component_get_drvdata(component);
+	unsigned int val;
 
 	dev_dbg(cs35l45->dev, "%s event : %x\n", __func__, event);
 
@@ -33,6 +34,22 @@ static int cs35l45_global_en_ev(struct snd_soc_dapm_widget *w,
 			     CS35L45_GLOBAL_EN_MASK);
 
 		usleep_range(CS35L45_POST_GLOBAL_EN_US, CS35L45_POST_GLOBAL_EN_US + 100);
+
+		/* Y700: force-enable ASP RX1+RX2. RX1=bit16, RX2=bit17, so
+		 * RX1+RX2 is 0x30000 (0x3 is TX1+TX2, the record direction,
+		 * do not confuse). DAPM never powers ASP_RX1/2 up, so the
+		 * codec receives no I2S data without this. Workaround; the
+		 * proper fix is the card-level DAPM route / name-prefix. */
+		regmap_write(cs35l45->regmap, CS35L45_ASP_ENABLES1,
+			     (1 << CS35L45_ASP_RX1_EN_SHIFT) |
+			     (1 << CS35L45_ASP_RX2_EN_SHIFT));
+		regmap_read(cs35l45->regmap, CS35L45_ASP_ENABLES1, &val);
+		dev_info(cs35l45->dev,
+			 "[Y700DBG] ASPRX force-enable: ASP_ENABLES1=0x%x\n", val);
+		regmap_write(cs35l45->regmap, CS35L45_AMP_OUTPUT_MUTE, 0);
+		regmap_read(cs35l45->regmap, CS35L45_AMP_OUTPUT_MUTE, &val);
+		dev_info(cs35l45->dev,
+			 "[Y700DBG] AMPUNMUTE force-clear: AMP_OUTPUT_MUTE=0x%x\n", val);
 		break;
 	case SND_SOC_DAPM_PRE_PMD:
 		usleep_range(CS35L45_PRE_GLOBAL_DIS_US, CS35L45_PRE_GLOBAL_DIS_US + 100);
@@ -212,11 +229,17 @@ static const struct snd_soc_dapm_route cs35l45_dapm_routes[] = {
 static const DECLARE_TLV_DB_SCALE(cs35l45_dig_pcm_vol_tlv, -10225, 25, true);
 
 static const struct snd_kcontrol_new cs35l45_controls[] = {
-	/* Ignore bit 0: it is beyond the resolution of TLV_DB_SCALE */
+	/* Y700: upstream uses SOC_SINGLE_S_TLV(-409..48) for this control;
+	 * this 4.19 tree has no SOC_SINGLE_S_TLV, so use the unsigned
+	 * SOC_SINGLE_TLV with the equivalent range 0..457 (TLV -102.25 dB,
+	 * 0.25 dB/step: 0 = -102.25 dB, 409 = 0 dB, 457 = +12 dB).
+	 * The previous max ((WIDTH-1)-1 = 9) made the control useless:
+	 * 0..9 is -102.25..-100 dB, i.e. always silent, and tinymix
+	 * rejected any sane value (e.g. 300) with "invalid value". */
 	SOC_SINGLE_TLV("Digital PCM Volume",
 			 CS35L45_AMP_PCM_CONTROL,
 			 CS35L45_AMP_VOL_PCM_SHIFT + 1,
-			 (CS35L45_AMP_VOL_PCM_WIDTH - 1) - 1,
+			 457,
 			 0, cs35l45_dig_pcm_vol_tlv),
 };
 
@@ -310,7 +333,7 @@ static int cs35l45_asp_hw_params(struct snd_pcm_substream *substream,
 				 struct snd_soc_dai *dai)
 {
 	struct cs35l45_private *cs35l45 = snd_soc_component_get_drvdata(dai->component);
-	unsigned int asp_width, asp_wl, global_fs, slot_multiple, asp_fmt;
+	unsigned int asp_width, asp_wl, global_fs;
 	int bclk;
 
 	switch (params_rate(params)) {
@@ -368,20 +391,16 @@ static int cs35l45_asp_hw_params(struct snd_pcm_substream *substream,
 	if (cs35l45->sysclk_set)
 		return 0;
 
-	/* I2S always has an even number of channels */
-	regmap_read(cs35l45->regmap, CS35L45_ASP_CONTROL2, &asp_fmt);
-	asp_fmt = (asp_fmt & CS35L45_ASP_FMT_MASK) >> CS35L45_ASP_FMT_SHIFT;
-	if (asp_fmt == CS35L45_ASP_FMT_I2S)
-		slot_multiple = 2;
-	else
-		slot_multiple = 1;
-
-	/* 4.19: snd_soc_tdm_params_to_bclk() does not exist; compute TDM
-	 * BCLK directly: rate * slot_width * slots * slot_multiple.
-	 * If no TDM slots were set, fall back to channel count. */
+	/* Y700: BCLK = rate * slot_width * slots (fall back to channel
+	 * count if no TDM slots were set). Do NOT multiply by 2 for I2S:
+	 * the machine driver never calls set_tdm_slot, so slot_count
+	 * falls back to params_channels (= 2, already counting both
+	 * channels); multiplying by slot_multiple = 2 double-counts and
+	 * makes the PLL try to lock 3.072 MHz against a 1.536 MHz BCLK
+	 * (PLL_LOCK=0, EINT2 clock error). 48000 * 16 * 2 = 1,536,000 Hz. */
 	bclk = params_rate(params) * asp_width *
 	       (cs35l45->slot_count ? cs35l45->slot_count :
-		params_channels(params)) * slot_multiple;
+		params_channels(params));
 
 	return cs35l45_set_pll(cs35l45, bclk);
 }

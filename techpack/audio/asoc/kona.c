@@ -7600,7 +7600,6 @@ static struct snd_soc_dai_link msm_wsa_cdc_dma_be_dai_links[] = {
 		.no_pcm = 1,
 		.dpcm_playback = 1,
 		#ifndef OPLUS_FEATURE_PLATFORM_LITO
-		.init = &msm_int_audrx_init,
 		#endif /* OPLUS_FEATURE_PLATFORM_LITO */
 		.id = MSM_BACKEND_DAI_WSA_CDC_DMA_RX_0,
 		.be_hw_params_fixup = msm_be_hw_params_fixup,
@@ -7715,6 +7714,7 @@ static struct snd_soc_dai_link msm_rx_tx_cdc_dma_be_dai_links[] = {
 		.codec_dai_name = "tx_macro_tx1",
 		.no_pcm = 1,
 		.dpcm_capture = 1,
+		.init = &msm_int_audrx_init,
 		.id = MSM_BACKEND_DAI_TX_CDC_DMA_TX_3,
 		.be_hw_params_fixup = msm_be_hw_params_fixup,
 		.ignore_suspend = 1,
@@ -7747,7 +7747,6 @@ static struct snd_soc_dai_link msm_va_cdc_dma_be_dai_links[] = {
 		.no_pcm = 1,
 		.dpcm_capture = 1,
 		#ifdef OPLUS_FEATURE_PLATFORM_LITO
-		.init = &msm_int_audrx_init,
 		#endif /* OPLUS_FEATURE_PLATFORM_LITO */
 		.id = MSM_BACKEND_DAI_VA_CDC_DMA_TX_0,
 		.be_hw_params_fixup = msm_be_hw_params_fixup,

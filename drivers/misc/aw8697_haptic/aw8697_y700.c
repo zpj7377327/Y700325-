@@ -1056,8 +1056,8 @@ static long y700_richtap_ioctl(struct file *file, unsigned int cmd,
 			ret = -EFAULT;
 		break;
 	case Y700_RICHTAP_SETTING_GAIN:
-		if (arg > 0x80)
-			arg = 0x80;
+		if (arg > 0xC0)
+			arg = 0xC0;
 		y700_i2c_write(m, AW8697_REG_DATDBG, arg);
 		break;
 	case Y700_RICHTAP_STREAM_MODE:
@@ -1541,8 +1541,8 @@ static ssize_t y700_activate_store(struct device *dev,
 	if (val) {
 		mutex_lock(&h->lock);
 		for (i = 0; i < h->nmotors; i++) {
-			if (h->motor[i].gain >= Y700_GAIN_CLAMP)
-				h->motor[i].gain = Y700_GAIN_CLAMP;
+			if (h->motor[i].gain >= 0xC0)
+				h->motor[i].gain = 0xC0;
 			y700_motor_set_gain(&h->motor[i],
 					    h->motor[i].gain);
 		}

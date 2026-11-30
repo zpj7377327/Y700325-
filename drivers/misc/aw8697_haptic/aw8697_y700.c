@@ -1275,7 +1275,7 @@ static int y700_motor_measure_f0(struct y700_haptic *h, struct y700_motor *m)
 	y700_motor_set_f0_preset(m);
 	y700_i2c_write(m, AW8697_REG_BEMF_VTHH_H, 0x10);
 	y700_motor_play_go(m, true);
-	msleep(500);
+	msleep(200);
 	y700_motor_play_go(m, false);
 	f0 = y700_motor_read_f0(m);
 	y700_i2c_write_bits(m, AW8697_REG_CONT_CTRL,

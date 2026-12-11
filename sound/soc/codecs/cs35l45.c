@@ -651,18 +651,18 @@ int cs35l45_probe(struct cs35l45_private *cs35l45)
 	cs35l45->rx1_slot = 0;
 	if (device_property_read_string(dev, "cirrus,dsp-part-name", &part) == 0 && part) {
 		if (strstr(part, "spk1"))
-			cs35l45->rx1_slot = 0;
+			cs35l45->rx1_slot = 1;
 		else if (strstr(part, "spk2"))
 			cs35l45->rx1_slot = 0;
 	}
 
-	/* Y700 (#35 boot, mi2s-both0): mono workaround - both amps take
-	 * TDM slot 0, so the single (left/mono) channel plays from both
-	 * speakers. Stock stereo mapping (spk1=1, spk2=0) leaves spk1
-	 * silent when the stream carries only one channel; hw_params
-	 * still programs ASP_FRAME_CONTROL5 from rx1_slot, and
-	 * set_tdm_slot still maps rx_mask via __ffs - unchanged. */
-	dev_dbg(dev, "[Y700DBG] SLOTSWAP active: part=%s rx1_slot=%d (both->0, mono workaround)\n",
+	/* Y700 (Image #36 stereo): stock slot mapping restored -
+	 * SPK1 reads TDM slot 1 (right channel), SPK2 reads slot 0
+	 * (left channel). The #35 both0 mono workaround (both chips
+	 * on slot 0) is removed; hw_params still programs
+	 * ASP_FRAME_CONTROL5 from rx1_slot, and set_tdm_slot still
+	 * maps rx_mask via __ffs - unchanged. */
+	dev_dbg(dev, "[Y700DBG] SLOTSWAP stock: part=%s rx1_slot=%d (spk1=1, spk2=0)\n",
 		part ? part : "(none)", cs35l45->rx1_slot);
 
 	cs35l45->vdd_batt = devm_regulator_get(dev, "vdd-batt");

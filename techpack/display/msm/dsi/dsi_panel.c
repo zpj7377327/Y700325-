@@ -84,6 +84,12 @@ extern volatile bool panel_initialized_flag;
 __attribute__((weak)) void lcd_queue_load_tp_fw(void) {return;}
 __attribute__((weak)) int tp_gesture_enable_flag(void) {return 0;}
 __attribute__((weak)) int tp_control_cs_gpio(bool enable) {return 0;}
+/* Y700 DT2W: the standalone Novatek driver does not use the OPlus
+ * touchpanel framework, so g_tp is NULL and tp_gesture_enable_flag()
+ * above (strong version in touchpanel_common_driver.c) always returns 0.
+ * The Novatek driver provides this Novatek-side flag instead; the strong
+ * definition in nt36xxx.c overrides this weak default. */
+__attribute__((weak)) int nvt_tp_gesture_enable_flag(void) {return 0;}
 static int tp_black_power_on_ff_flag = 0;
 static int tp_cs_flag = 0;
 
@@ -92,6 +98,15 @@ static int mdss_tp_black_gesture_status(void){
 	/*default disable tp gesture*/
 	//tp add the interface for check black status to ret
 	ret = tp_gesture_enable_flag();
+	if (!ret)
+		/* Y700 DT2W: fall back to the Novatek driver's own flag.
+		 * tp_gesture_enable_flag() is always 0 here because the
+		 * standalone Novatek driver doesn't use the OPlus touchpanel
+		 * framework (g_tp is NULL). Without this, dsi_panel_power_off()
+		 * always powers off the panel, cutting power to the TDDI touch
+		 * IC (NT36523 shares panel power) so it can never detect a
+		 * double-tap during suspend. */
+		ret = nvt_tp_gesture_enable_flag();
 	pr_err("[TP]%s:ret = %d\n", __func__, ret);
 	return ret;
 }

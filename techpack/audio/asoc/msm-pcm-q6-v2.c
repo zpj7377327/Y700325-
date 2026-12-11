@@ -353,6 +353,12 @@ static int msm_pcm_playback_prepare(struct snd_pcm_substream *substream)
 	/* rate and channels are sent to audio driver */
 	prtd->samp_rate = runtime->rate;
 	prtd->channel_mode = runtime->channels;
+	/* Y700 (Image #36): log the frontend channel count the DSP gets.
+	 * If this is 1 while the copp/AFE port is stereo (2ch), the DSP
+	 * puts the mono data in slot 0 only and slot 1 stays empty. */
+	pr_info("[Y700DBG] %s fe=%s rate=%d ch=%d (frontend channels to DSP)\n",
+		__func__, soc_prtd->dai_link->name, runtime->rate,
+		runtime->channels);
 	if (prtd->enabled)
 		return 0;
 

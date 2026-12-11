@@ -447,12 +447,12 @@ static int adm_get_copp_id(int port_idx, int copp_idx)
 
 static int adm_get_idx_if_copp_exists(int port_idx, int topology, int mode,
 				 int rate, int bit_width, int app_type,
-				 int session_type)
+				 int session_type, int channels)
 {
 	int idx;
 
-	pr_debug("%s: port_idx-%d, topology-0x%x, mode-%d, rate-%d, bit_width-%d\n",
-		 __func__, port_idx, topology, mode, rate, bit_width);
+	pr_debug("%s: port_idx-%d, topology-0x%x, mode-%d, rate-%d, bit_width-%d, channels-%d\n",
+		 __func__, port_idx, topology, mode, rate, bit_width, channels);
 
 	for (idx = 0; idx < MAX_COPPS_PER_PORT; idx++)
 		if ((topology ==
@@ -465,7 +465,9 @@ static int adm_get_idx_if_copp_exists(int port_idx, int topology, int mode,
 			atomic_read(
 				&this_adm.copp.session_type[port_idx][idx])) &&
 		    (app_type ==
-			atomic_read(&this_adm.copp.app_type[port_idx][idx])))
+			atomic_read(&this_adm.copp.app_type[port_idx][idx])) &&
+		    (channels ==
+			atomic_read(&this_adm.copp.channels[port_idx][idx])))
 			return idx;
 	return -EINVAL;
 }
@@ -3307,7 +3309,20 @@ int adm_open(int port_id, int path, int rate, int channel_mode, int topology,
 		copp_idx = adm_get_idx_if_copp_exists(port_idx, topology,
 						      perf_mode,
 						      rate, bit_width,
-						      app_type, session_type);
+						      app_type, session_type,
+						      channel_mode);
+
+	/* Y700: log COPP reuse vs create with channel counts. Before this
+	 * fix a mono COPP could be reused by a stereo stream (the matcher
+	 * ignored channels), so the DSP only output slot 0 and the right
+	 * speaker stayed silent despite a stereo frontend. */
+	if (copp_idx >= 0)
+		pr_info("[Y700DBG] %s: reuse copp port=0x%x idx=%d req_ch=%d stored_ch=%d\n",
+			__func__, port_id, copp_idx, channel_mode,
+			atomic_read(&this_adm.copp.channels[port_idx][copp_idx]));
+	else
+		pr_info("[Y700DBG] %s: new copp port=0x%x req_ch=%d\n",
+			__func__, port_id, channel_mode);
 
 	if (copp_idx < 0) {
 		copp_idx = adm_get_next_available_copp(port_idx);

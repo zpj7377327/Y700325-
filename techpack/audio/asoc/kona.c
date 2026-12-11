@@ -5685,6 +5685,36 @@ static struct snd_soc_ops msm_wcn_ops_lito = {
 	.hw_params = msm_wcn_hw_params_lito,
 };
 
+/* Y700 (Image #36): force stereo on the MultiMedia1 playback frontend.
+ * Root-cause hypothesis for the missing slot-1 data: the AFE/MI2S port
+ * is configured stereo (backend fixup forces 2ch, copp opened with 2ch,
+ * AFE port SD1 mono_stereo=STEREO), but the DSP only puts data in slot 0
+ * if the audio stream it receives from the frontend is mono. The ASM
+ * media format block gets runtime->channels from the frontend
+ * (msm_pcm_playback_prepare), and the copp is opened with the backend
+ * channel count (msm_pcm_routing_reg_phy_stream). If the HAL opens
+ * MultiMedia1 as mono, the DSP gets 1 channel and the stereo copp
+ * outputs it in slot 0 only, leaving slot 1 empty -- SPK1 silent.
+ * Forcing the frontend to exactly 2 channels (playback only; capture
+ * untouched) makes the DSP receive stereo and put data in both slots.
+ * If the HAL already opens stereo this constraint is a no-op. */
+static int msm_mm1_snd_startup(struct snd_pcm_substream *substream)
+{
+	struct snd_pcm_runtime *runtime = substream->runtime;
+
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
+		snd_pcm_hw_constraint_minmax(runtime,
+					     SNDRV_PCM_HW_PARAM_CHANNELS, 2, 2);
+		pr_info("[Y700DBG] %s: forced stereo (2ch) on MultiMedia1 playback\n",
+			__func__);
+	}
+	return 0;
+}
+
+static struct snd_soc_ops msm_mm1_fe_ops = {
+	.startup = msm_mm1_snd_startup,
+};
+
 static int msm_dmic_event(struct snd_soc_dapm_widget *w,
 			  struct snd_kcontrol *kcontrol, int event)
 {
@@ -6139,6 +6169,7 @@ static struct snd_soc_dai_link msm_common_dai_links[] = {
 		.ignore_suspend = 1,
 		/* this dainlink has playback support */
 		.ignore_pmdown_time = 1,
+		.ops = &msm_mm1_fe_ops,
 		.id = MSM_FRONTEND_DAI_MULTIMEDIA1
 	},
 	{/* hw:x,1 */

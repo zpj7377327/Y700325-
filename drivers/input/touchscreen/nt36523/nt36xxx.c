@@ -115,6 +115,21 @@ static void nvt_ts_late_resume(struct early_suspend *h);
 static void nvt_set_gesture_mode(void);
 static int disable_pen_input_device(bool disable);
 int dsi_panel_lockdown_info_read(unsigned char *plockdowninfo) { (void)plockdowninfo; return -ENODEV; }
+/* Y700 DT2W: the NT36523 is a TDDI chip sharing the display panel power.
+ * dsi_panel_power_off() already skips powering off the panel when
+ * mdss_tp_black_gesture_status() is non-zero, which would keep the touch
+ * IC alive to detect double-taps. But the OPlus touchpanel framework's
+ * tp_gesture_enable_flag() always returns 0 here (g_tp is NULL -- the
+ * standalone Novatek driver doesn't use that framework), so the display
+ * always powered off and the IC lost power: 0x13 was sent (ret=0) but the
+ * IC never raised IRQ 549 and read back 0xFF after resume (proven
+ * 2026-12-11). This strong definition overrides the weak default in
+ * dsi_panel.c. Returns 1 when double-tap wake is enabled (db_wakeup
+ * bit0), else 0. */
+int nvt_tp_gesture_enable_flag(void)
+{
+	return (ts && (ts->db_wakeup & 0x01)) ? 1 : 0;
+}
 uint32_t ENG_RST_ADDR  = 0x7FFF80;
 uint32_t SWRST_N8_ADDR = 0; //read from dtsi
 uint32_t SPI_RD_FAST_ADDR = 0;	//read from dtsi
@@ -1729,6 +1744,7 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 #if WAKEUP_GESTURE
 	if (bTouchIsAwake == 0) {
 		input_id = (uint8_t)(point_data[1] >> 3);
+		NVT_LOG("Y700DT2W: suspended IRQ point_data[1]=0x%02X input_id=%d\n", point_data[1], input_id);
 		nvt_ts_wakeup_gesture_report(input_id, point_data);
 		mutex_unlock(&ts->lock);
 		lpm_disable_for_dev(false, 0x1);
@@ -3506,7 +3522,8 @@ static int32_t nvt_ts_suspend(struct device *dev)
 
 		buf[0] = EVENT_MAP_HOST_CMD;
 		buf[1] = 0x13;
-		NVT36523_SPI_WRITE(ts->client, buf, 2);
+		ret = NVT36523_SPI_WRITE(ts->client, buf, 2);
+		NVT_LOG("Y700DT2W: HOST_CMD 0x13 write ret=%d db_wakeup=%d\n", ret, ts->db_wakeup);
 
 		enable_irq_wake(ts->client->irq);
 

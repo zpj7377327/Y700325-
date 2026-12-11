@@ -552,8 +552,16 @@ static struct dev_config aux_pcm_tx_cfg[] = {
 };
 
 /* Default configuration of MI2S channels */
+/* Y700 (#39): PRIM_MI2S backend forced to 1 channel. Frontend stays
+ * stereo (ASM session 2ch), COPP is 1ch, and the DSP AFE matrix is
+ * expected to downmix stereo to mono ((L+R)/2) into MI2S slot 0, so
+ * both speakers (both0) play the full mix instead of only the left
+ * channel. True stereo is not achievable: the Hexagon DSP drops the
+ * right channel inside topology 0x112fc, and the stock speaker ACDB
+ * did not fix it. Worst case the matrix takes left only, which is
+ * the same as plain both0. */
 static struct dev_config mi2s_rx_cfg[] = {
-	[PRIM_MI2S] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 2},
+	[PRIM_MI2S] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 1},
 	[SEC_MI2S]  = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 2},
 	[TERT_MI2S] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 2},
 	[QUAT_MI2S] = {SAMPLING_RATE_48KHZ, SNDRV_PCM_FORMAT_S16_LE, 2},
